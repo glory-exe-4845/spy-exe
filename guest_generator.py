@@ -572,7 +572,7 @@ def fetch_version_config(region: str = "BD", session: Optional[requests.Session]
             if cached and (now - cached[0]) < _VERSION_CACHE_TTL:
                 return cached[1]
 
-        app_version = "1.135.4"
+        app_version = "1.134.1"
         s = session or _build_session()
         own_session = session is None
         try:
@@ -970,8 +970,10 @@ class GarenaClient:
         self, release_v: str, access_token: str, open_id: str, name: str,
         game_version: str, login_url: str, lang: str = "en", retries: int = 2
     ) -> bool:
+        """Send the MajorRegister request using the registration format used by mini.py."""
         url = f"{login_url.rstrip('/')}/MajorRegister"
-        field14 = bytes(ord(c) ^ KEYSTREAM[i % 32] for i, c in enumerate(open_id))
+        xor_keystream = bytes.fromhex("3030303230313730303030303230313730303030303230313730303030303230")
+        field14 = bytes(open_id.encode("utf-8")[i] ^ xor_keystream[i % len(xor_keystream)] for i in range(len(open_id.encode("utf-8"))))
         fields = {
             1: name,
             2: access_token,
@@ -982,32 +984,35 @@ class GarenaClient:
             13: 1,
             14: field14,
             15: lang,
-            16: 2,
-            20: game_version,
-            21: 1,
-            22: FIELD_22,
+            16: 1,
+            22: bytes.fromhex("4747524501010100620200001052aa0d669c6a368f08338060d2ee0690053af84a41edcd3558556ec10f24f46c93ac64ca41a16732c46a2cb071246a79b8929032f9e1b6f4ef331bd53cabf29b09b97349a46e9863c0314e1a0d80819fef8aabf03876b3d037db354a7ccb5c1bce96411fb3753f6f50e44c69c4ed617fa30efb8ffc0517ff2f636739be1f304d999cfd6fd48bf69454199794c3dc88f55a4bdbd66534d5a061359cdfd1fb680cd37918df9fdb3cf7d80067b0a3506c90063cf62b2ccec11e23913a2fd7c4ef091331967bb518a5ad1e551146b90821be800883abadde39d6c80a5d798611466c748f075481806c5842ce45e6bd4e3368ec08fe2ec41ceb880cd86249eb71693f79f0bccf9e590c3fae12519fe08c7a1905d0927690109e0df28574bb14847225db1a59230e6662ed7730e15ff9a6c815cb41b420edeada735a4b03e181037c37c2c850257311df2f07b0a56e759372cbd0268e3f13a292ee4373e38ab5096e0342a5e0d7fec6da2bbc265d74baadd2b24ee4f74862f82c21d6694bac53f8ce80312a30068a6276a641c19b11d0305c6fe2f531ac7de578b29f543697f5c73663e6f23aa15277b6122dcd4d4171e38f9ac0b173f39c58416a16c5c1f4a35acd065ce78f449cf538a249339e763272d458e4ed86c976591a9c066b3a37111e44091eb6b5a795249f3e5145db022a6055f2cc675936391312f688f89627845df222a91156555225be36f9714a0ba50246d0f003bda3c9c1292ab73b4f79635ddd023218eda93a302d79e023404c14396544a930b98ed54771aca7fec10d095587685b473e81a9619764fad9256529dcd6e911f4f4629612287d4ee3ec5389f6ec4ec020b0e2aac017232a9197be9e46239ce690fe5d4872b2e98e651510c971667f3aca8b59f3e9d50e43"),
         }
         proto = create_proto(fields)
-        cipher = AES.new(Config.AES_KEY, AES.MODE_CBC, Config.AES_IV)
+        aes_key = bytes.fromhex("5967267463254445756836255a635e38")
+        aes_iv = bytes.fromhex("366f795a4472323245337963686a4d25")
+        cipher = AES.new(aes_key, AES.MODE_CBC, aes_iv)
         payload = cipher.encrypt(pad(proto, AES.block_size))
+        host = url.replace("https://", "").replace("http://", "").split("/")[0]
 
         for attempt in range(retries):
             hdrs = {
-                "Accept": "*/*",
+                "Host": host,
+                "User-Agent": _make_msdk_ua(lang=lang, game_version=game_version),
                 "Accept-Encoding": "deflate, gzip",
-                "Authorization": "Bearer ",
-                "Content-Type": "application/x-www-form-urlencoded",
-                "ReleaseVersion": str(release_v),
-                "User-Agent": f"UnityPlayer/{Config.UNITY_VERSION} (UnityWebRequest/1.0, libcurl/8.5.0-DEV)",
-                "X-GA": "v1 1",
                 "X-GA-SV": str(int(time.time())),
+                "Authorization": f"Bearer {access_token}",
+                "X-GA": "v1 1",
+                "ReleaseVersion": str(release_v),
+                "Content-Type": "application/octet-stream",
                 "X-Unity-Version": Config.UNITY_VERSION,
             }
             try:
                 resp = self.session.post(url, headers=hdrs, data=payload, verify=False, timeout=(3.5, 6.0))
-                if resp.status_code == 200:
+                if resp.status_code == 200 and b"dirty" not in (resp.content or b"").lower():
                     return True
                 self.last_error = f"MajorRegister HTTP {resp.status_code}"
+                if resp.text:
+                    self.last_error += f": {resp.text[:160]}"
             except Exception as exc:
                 self.last_error = f"MajorRegister exc: {str(exc)[:100]}"
             if attempt + 1 < retries:
