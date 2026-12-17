@@ -111,7 +111,7 @@ os.makedirs(ASSETS_DIR, exist_ok=True)
 
 TOKEN_CACHE_TTL = 21600
 ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD", "Admin26")
-OWNER_PASSWORD = os.environ.get("OWNER_PASSWORD", "devloperabir26")
+OWNER_PASSWORD = os.environ.get("OWNER_PASSWORD", "mahmud4850")
 GENERATE_BATCH_TIMEOUT = 75.0
 GENERATE_BATCH_BUDGET = 65.0
 
@@ -4201,7 +4201,7 @@ async def api_clan_reset_baseline(request):
     return aiohttp.web.json_response(data)
 
 
-# Admin & Owner Panel APIs (/admin-panel accepts both Admin26 and devloperabir26)
+# Admin & Owner Panel APIs (/admin-panel accepts both Admin26 and mahmud4850)
 async def api_admin_login(request):
     try:
         body = await request.json()

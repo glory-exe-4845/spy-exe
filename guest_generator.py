@@ -86,7 +86,7 @@ class Config:
     CLIENT_SECRET = "2ee44819e9b4598845141067b281621874d0d5d7af9d8f7e00c1e54715b7d1e3"
     APP_ID = 100067
     RELEASE_VER = "OB56"
-    GAME_VERSION = "1.135.4"
+    GAME_VERSION = "1.135.1"
     GAME_VERSION_CODE = "2019121229"
     GA_SV = str(int(time.time()))
     UNITY_VERSION = "2018.4.12f1"
@@ -572,7 +572,7 @@ def fetch_version_config(region: str = "BD", session: Optional[requests.Session]
             if cached and (now - cached[0]) < _VERSION_CACHE_TTL:
                 return cached[1]
 
-        app_version = "1.134.1"
+        app_version = "1.135.4"
         s = session or _build_session()
         own_session = session is None
         try:
